@@ -2085,3 +2085,10 @@ body::before {
     background: #FFFFFF;
   }
 }
+
+/* Work section footer link (added 2026-12-23) */
+.work-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.9rem;
+}

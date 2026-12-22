@@ -1,36 +1,59 @@
-![Alt text](assets/BANNER.png)
-# Portfolio
+![Portfolio banner](assets/BANNER.png)
 
-Welcome to my portfolio! This page showcases my skills, goals, and some of my favorite characters. The design features a clean and modern layout with a soothing background gradient and interactive elements.
+# xdfkenny.github.io — Soft Cryo portfolio
 
-## Features
+Personal portfolio for **xdfkenny** — shipped as a zero-build static site for GitHub Pages
+(`index.html` + `styles.css` + `script.js` + `assets/`, no bundler, no dependencies).
 
-- **About Me**: Learn more about who I am and what I do.
-- **Skills**: A detailed list of my skills with progress bars indicating my proficiency.
-- **Goals**: My aspirations and what I aim to achieve in the future.
-- **Character Information**: Detailed information about the character Chongyun from Liyue, including his abilities, background, personality, and training.
-- **Background Music**: Enjoy a relaxing lofi playlist titled "Starry Night Ghost Hunting with Chongyun" by ミズ Mizu while browsing the page.
-- **Interactive Elements**: Hover effects and animations to enhance the user experience.
+## What's on the page
 
-## How to Use
+| Section | What it shows |
+|---|---|
+| **Hero** | Intro, social links, Chongyun illustration with snow/aurora/popsicle easter eggs |
+| **Stats** | Public repos, total stars, followers, following — from the bundled snapshot, refreshed live |
+| **Live Sites** | Sora Modules, CICMUN Delegate Portal, Astra kiosk, EchooShop preview cards |
+| **Selected Work** | 9 curated GitHub projects (featured order + most-starred / freshest), each with language, category tag, star count when > 0, source link and live-site button; status line reports whether data is the bundled snapshot or live from GitHub |
+| **Cryo Archive** | Chongyun fan-corner gallery (official art, stickers, fanart) |
+| **About** | Bio, orgs (`@MixGeekers`, `@AdAstraORG`), toolbox, `profile.txt` card |
+| **Contact** | Email + GitHub links |
 
-1. **Play Music**: Click the play button on the music player to start the background music.
-2. **Navigate**: Scroll through the sections to explore different parts of the portfolio.
-3. **Interact**: Hover over images and elements to see interactive effects.
+Other details: click-to-play background music (never autoplays), back-to-top chibi,
+mobile navigation, scroll reveals, card spotlight hover, reduced-motion support.
 
-## Technologies Used
+## Project data: instant snapshot, then live refresh
 
-- **HTML**: Structure of the webpage.
-- **CSS**: Styling and layout.
-- **JavaScript**: Interactivity and background music functionality.
+- [`assets/projects-data.js`](assets/projects-data.js) is a snapshot of the public
+  GitHub data (`PORTFOLIO_DATA`), captured **2026-12-23** — repo list, user stats,
+  featured order and per-project tags.
+- On load, `script.js` renders the curated grid and stats from the snapshot
+  immediately, so the section works offline, from `file://`, and when the
+  unauthenticated GitHub API is rate-limited (60 req/h per IP).
+- It then asks `api.github.com` for fresh data (6 s timeout). If that succeeds,
+  the grid/stats update and the status line switches to `Live from GitHub`.
+  If it fails, the snapshot stays and the status line says why.
+
+To refresh the snapshot later, re-capture the repo list and replace
+`assets/projects-data.js` (fields: `name`, `html_url`, `description`, `language`,
+`homepage`, `stargazers_count`, `forks_count`, `updated_at`, `pushed_at`, `fork`,
+`archived`; plus `featured`, `tags`, `user`, `fetchedAt`).
+
+## Assets & fonts
+
+- **Self-hosted fonts**: Inter Variable and JetBrains Mono (`assets/fonts/`) —
+  no Google Fonts request, so nothing render-blocking on slow/blocked networks.
+- Icons are inline SVG; images live under `assets/` (exact case matters on Pages).
+
+## Preview locally
+
+```bash
+python3 -m http.server 8000     # then open http://localhost:8000/
+```
+
+No build step, lint or test runner is included in the repo. Changes to the root
+HTML/CSS/JS are the deployed deliverable.
 
 ## Contact
 
-Feel free to connect with me on:
-- [Twitter](https://twitter.com/xdfkenny)
-- [GitHub](https://github.com/xdfkenny)
-- [TikTok](https://www.tiktok.com/@xdfkenny)
-
-“Creativity is intelligence having fun.” – Albert Einstein
-
-© 2025 - Designed by Kenny. All rights reserved.
+- GitHub: [@xdfkenny](https://github.com/xdfkenny)
+- Email: [xdfkenny@gmail.com](mailto:xdfkenny@gmail.com)
+- Orgs: [MixGeekers](https://github.com/MixGeekers) · [AdAstraORG](https://github.com/AdAstraORG)
