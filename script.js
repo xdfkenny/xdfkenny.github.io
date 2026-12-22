@@ -275,6 +275,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const header = document.createElement('div');
       header.className = 'project-card-header';
 
+      if (index === 0) {
+        const featured = document.createElement('span');
+        featured.className = 'project-featured';
+        featured.textContent = 'Featured';
+        header.appendChild(featured);
+      }
+
       const langPill = document.createElement('span');
       langPill.className = 'project-lang';
       const langDot = document.createElement('span');
