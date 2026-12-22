@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---------- Blur-and-rise reveals ---------- */
   const revealEls = document.querySelectorAll('.reveal');
-  if (revealEls.length && !prefersReducedMotion) {
+  if (revealEls.length && !prefersReducedMotion && 'IntersectionObserver' in window) {
     const revealObserver = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (!entry.isIntersecting) return;
@@ -186,8 +186,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  /* ---------- GitHub API ---------- */
+  /* ---------- GitHub projects: instant snapshot + live refresh ---------- */
   const GITHUB_USERNAME = 'xdfkenny';
+  const SNAPSHOT = window.PORTFOLIO_DATA || { repos: [], user: null, featured: [], tags: {}, fetchedAt: '' };
+  const FEATURED_ORDER = SNAPSHOT.featured || [];
+  const PROJECT_TAGS = SNAPSHOT.tags || {};
+  const MAX_PROJECTS = 9;
+  const projectGrid = document.getElementById('project-grid');
+  const workStatus = document.getElementById('work-status');
 
   const languageColors = {
     JavaScript: '#f1e05a',
@@ -199,8 +205,16 @@ document.addEventListener('DOMContentLoaded', () => {
     Java: '#b07219',
     Go: '#00ADD8',
     Rust: '#dea584',
-    Shell: '#89e051'
+    Shell: '#89e051',
+    Swift: '#F05138',
+    TeX: '#3D6117'
   };
+
+  function setWorkStatus(text, live) {
+    if (!workStatus) return;
+    workStatus.textContent = text;
+    workStatus.classList.toggle('is-live', !!live);
+  }
 
   function timeAgo(dateString) {
     const date = new Date(dateString);
@@ -222,38 +236,41 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${years}y ago`;
   }
 
-  async function fetchRepos() {
-    try {
-      const [reposResponse, userResponse] = await Promise.all([
-        fetch(`https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=updated&per_page=100`),
-        fetch(`https://api.github.com/users/${GITHUB_USERNAME}`)
-      ]);
-      if (!reposResponse.ok) throw new Error('Failed to fetch repos');
-      const repos = await reposResponse.json();
-      const user = userResponse.ok ? await userResponse.json() : null;
-      renderRepos(repos);
-      updateStats(repos, user);
-    } catch (error) {
-      console.error('Error fetching repos:', error);
-      const loading = document.getElementById('project-loading');
-      if (loading) {
-        loading.innerHTML = '<p>Could not load projects. <a href="https://github.com/xdfkenny" target="_blank" rel="noopener noreferrer">View on GitHub →</a></p>';
-      }
-    }
+  /* Curated order first (FEATURED_ORDER), then the most-starred / freshest
+     non-fork repos to fill the grid. */
+  function curateRepos(repos) {
+    const list = Array.isArray(repos) ? repos.slice() : [];
+    const byName = new Map(list.map(repo => [repo.name, repo]));
+    const picked = [];
+    FEATURED_ORDER.forEach(name => {
+      const repo = byName.get(name);
+      if (repo && !picked.includes(repo)) picked.push(repo);
+    });
+    const rest = list
+      .filter(repo => !repo.fork && repo.name !== GITHUB_USERNAME && !picked.includes(repo))
+      .sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0) ||
+        new Date(b.pushed_at || 0) - new Date(a.pushed_at || 0));
+    return picked.concat(rest).slice(0, MAX_PROJECTS);
   }
 
   function renderRepos(repos) {
-    const grid = document.getElementById('project-grid');
-    const loading = document.getElementById('project-loading');
-    if (loading) loading.remove();
+    if (!projectGrid) return;
+    projectGrid.innerHTML = '';
 
-    repos.slice(0, 9).forEach((repo, index) => {
+    if (!repos.length) {
+      projectGrid.innerHTML = `<p class="project-loading">No projects to show right now. <a href="https://github.com/${GITHUB_USERNAME}" target="_blank" rel="noopener noreferrer">Browse GitHub →</a></p>`;
+      return;
+    }
+
+    repos.slice(0, MAX_PROJECTS).forEach((repo, index) => {
       const card = document.createElement('article');
       card.className = `project-card spot${index === 0 ? ' project-card--featured' : ''}`;
+      card.dataset.repo = repo.name;
 
       const lang = repo.language || 'Other';
       const langColor = languageColors[lang] || '#09F';
       const homepage = (repo.homepage || '').trim();
+      const tagline = PROJECT_TAGS[repo.name] || '';
 
       const header = document.createElement('div');
       header.className = 'project-card-header';
@@ -268,9 +285,16 @@ document.addEventListener('DOMContentLoaded', () => {
       langPill.appendChild(document.createTextNode(lang));
       header.appendChild(langPill);
 
+      if (tagline) {
+        const tag = document.createElement('span');
+        tag.className = 'project-tag';
+        tag.textContent = tagline;
+        header.appendChild(tag);
+      }
+
       const updated = document.createElement('span');
       updated.className = 'project-updated';
-      updated.textContent = `Updated ${timeAgo(repo.updated_at)}`;
+      updated.textContent = `Updated ${timeAgo(repo.pushed_at || repo.updated_at)}`;
       header.appendChild(updated);
 
       const link = document.createElement('a');
@@ -286,7 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const desc = document.createElement('p');
       desc.className = 'project-desc';
-      desc.textContent = (repo.description || 'No description provided.').replace(/[—–]/g, '-');
+      desc.textContent = (repo.description || tagline || 'No description provided.').replace(/[—–]/g, '-');
 
       link.appendChild(title);
       link.appendChild(desc);
@@ -307,6 +331,14 @@ document.addEventListener('DOMContentLoaded', () => {
       repoLink.appendChild(repoArrow);
       footer.appendChild(repoLink);
 
+      if (repo.stargazers_count > 0) {
+        const stars = document.createElement('span');
+        stars.className = 'project-stars';
+        stars.setAttribute('aria-label', `${repo.stargazers_count} GitHub stars`);
+        stars.textContent = `★ ${repo.stargazers_count}`;
+        footer.appendChild(stars);
+      }
+
       if (homepage) {
         const liveLink = document.createElement('a');
         liveLink.className = 'project-live';
@@ -321,7 +353,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.appendChild(header);
       card.appendChild(link);
       card.appendChild(footer);
-      grid.appendChild(card);
+      projectGrid.appendChild(card);
 
       // Gentle staggered entrance for freshly-rendered cards
       if (!prefersReducedMotion) {
@@ -339,16 +371,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateStats(repos, user) {
-    const totalStars = repos.reduce((sum, repo) => sum + repo.stargazers_count, 0);
+    const list = Array.isArray(repos) ? repos : [];
+    const totalStars = list.reduce((sum, repo) => sum + (repo.stargazers_count || 0), 0);
 
     const statNumbers = document.querySelectorAll('.stats-number');
     const apply = (el, value) => {
-      if (!el) return;
+      if (!el || value === undefined || value === null) return;
       if (el._tickRaf) cancelAnimationFrame(el._tickRaf); // stop an in-flight ticker
       el.dataset.count = value;   // ticker picks this up if it hasn't run yet
       el.textContent = value;     // instant fallback if ticker already fired
     };
-    apply(statNumbers[0], user ? user.public_repos : repos.length);
+    apply(statNumbers[0], user && Number.isFinite(user.public_repos) ? user.public_repos : list.filter(r => !r.fork).length);
     apply(statNumbers[1], totalStars);
     if (user) {
       apply(statNumbers[2], user.followers);
@@ -356,5 +389,67 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  fetchRepos();
+  /* 1) Instant render from the bundled snapshot — works offline and when the
+        unauthenticated GitHub API is rate-limited (60 req/h per IP). */
+  function applySnapshot() {
+    const repos = Array.isArray(SNAPSHOT.repos) ? SNAPSHOT.repos : [];
+    if (!repos.length) return false;
+    renderRepos(curateRepos(repos));
+    if (SNAPSHOT.user) updateStats(repos, SNAPSHOT.user);
+    document.documentElement.dataset.projectsSource = 'snapshot';
+    setWorkStatus(`Bundled snapshot · ${SNAPSHOT.fetchedAt || 'offline'} · checking GitHub…`, false);
+    return true;
+  }
+
+  function projectSignature(repos, user) {
+    return JSON.stringify([
+      repos.map(r => [r.name, r.stargazers_count, r.pushed_at, r.homepage || '', r.description || '', r.language || '']),
+      user ? [user.public_repos, user.followers, user.following] : null
+    ]);
+  }
+
+  /* 2) Background refresh from api.github.com; silently keeps the snapshot
+        when offline / rate-limited. */
+  let lastLiveSignature = '';
+  async function refreshFromGitHub() {
+    if (location.protocol === 'file:') {
+      setWorkStatus(`Bundled snapshot · ${SNAPSHOT.fetchedAt || 'offline'}`, false);
+      return;
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(() => { if (controller) controller.abort(); }, 6000);
+    try {
+      const headers = { Accept: 'application/vnd.github+json' };
+      const [reposResponse, userResponse] = await Promise.all([
+        fetch(`https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=updated&per_page=100`, { headers, signal: controller && controller.signal }),
+        fetch(`https://api.github.com/users/${GITHUB_USERNAME}`, { headers, signal: controller && controller.signal })
+      ]);
+      clearTimeout(timer);
+      if (!reposResponse.ok) throw new Error('GitHub API HTTP ' + reposResponse.status);
+      const repos = await reposResponse.json();
+      const user = userResponse.ok ? await userResponse.json() : null;
+      if (!Array.isArray(repos) || !repos.length) throw new Error('empty repository list');
+
+      const signature = projectSignature(repos, user);
+      if (signature !== lastLiveSignature) {
+        lastLiveSignature = signature;
+        renderRepos(curateRepos(repos));
+        updateStats(repos, user);
+      }
+      document.documentElement.dataset.projectsSource = 'live';
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      setWorkStatus(`Live from GitHub · ${repos.length} public repos · ${stamp}`, true);
+    } catch (error) {
+      clearTimeout(timer);
+      console.warn('GitHub refresh skipped — using bundled snapshot.', error && error.message ? error.message : error);
+      const stamp = SNAPSHOT.fetchedAt || 'offline';
+      setWorkStatus(`Bundled snapshot · ${stamp} · GitHub API unavailable`, false);
+      if (projectGrid && !projectGrid.querySelector('.project-card')) {
+        projectGrid.innerHTML = `<p class="project-loading">Could not load projects right now. <a href="https://github.com/${GITHUB_USERNAME}" target="_blank" rel="noopener noreferrer">View on GitHub →</a></p>`;
+      }
+    }
+  }
+
+  applySnapshot();
+  refreshFromGitHub();
 });
