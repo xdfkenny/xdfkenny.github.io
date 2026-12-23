@@ -1229,6 +1229,21 @@ body::before {
   font-size: 0.9375rem;
 }
 
+.project-fallback {
+  grid-column: 1 / -1;
+  padding: 1.5rem 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.project-fallback ul {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
 .loading-spinner {
   width: 38px;
   height: 38px;
